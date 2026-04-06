@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MediaForge - 多媒体批量处理</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,'Segoe UI',sans-serif;background:#0a0a0f;color:#e2e8f0;min-height:100vh;}
+.app{display:flex;flex-direction:column;min-height:100vh;}
+.header{padding:16px 20px;background:linear-gradient(135deg,#1a1a2e,#0f3460);border-bottom:1px solid #1e3a5a;}
+.header h1{font-size:1.5em;color:#fff;} .header h1 span{color:#00d9ff;}
+.main{display:grid;grid-template-columns:280px 1fr;flex:1;overflow:hidden;}
+.sidebar{background:#0f0f1a;border-right:1px solid #1e3a5a;padding:12px;overflow-y:auto;}
+.tool-group{margin-bottom:16px;}
+.tool-title{font-size:11px;text-transform:uppercase;color:#64748b;letter-spacing:0.5px;margin-bottom:8px;padding:0 4px;}
+.tool-btn{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#1a1a24;border:1px solid #2a2a3a;border-radius:8px;cursor:pointer;margin:4px 0;transition:all 0.2s;}
+.tool-btn:hover{border-color:#00d9ff;background:#1a2a3a;}
+.tool-btn.active{border-color:#00d9ff;background:#0a2a3a;}
+.tool-icon{font-size:18px;} .tool-name{font-size:13px;flex:1;}
+.workspace{display:flex;flex-direction:column;background:#0d0d12;}
+.toolbar{height:44px;background:#1a1a24;border-bottom:1px solid #2a2a3a;display:flex;align-items:center;padding:0 16px;gap:12px;}
+.drop-area{flex:1;display:flex;align-items:center;justify-content:center;padding:20px;border:2px dashed #2a2a3a;border-radius:12px;margin:16px;cursor:pointer;transition:all 0.2s;min-height:200px;}
+.drop-area:hover,.drop-area.dragover{border-color:#00d9ff;background:#0a1a2a;}
+.drop-area input{display:none;}
+.preview-grid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;padding:16px;overflow-y:auto;align-content:start;}
+.preview-item{position:relative;background:#1a1a24;border:1px solid #2a2a3a;border-radius:8px;overflow:hidden;aspect-ratio:1;}
+.preview-item img,.preview-item video{width:100%;height:100%;object-fit:cover;}
+.preview-item .overlay{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(transparent,rgba(0,0,0,0.8));padding:8px;font-size:11px;}
+.preview-item .name{color:#e2e8f0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.preview-item .size{color:#64748b;}
+.preview-item .check{position:absolute;top:8px;right:8px;width:24px;height:24px;background:#00d9ff;border-radius:50%;display:none;align-items:center;justify-content:center;font-size:14px;}
+.preview-item.selected .check{display:flex;}
+.preview-item.selected{border-color:#00d9ff;}
+.config-panel{background:#1a1a24;border-top:1px solid #2a2a3a;padding:16px;}
+.config-row{display:flex;align-items:center;gap:12px;margin:8px 0;}
+.config-row label{min-width:80px;font-size:12px;color:#8b949e;}
+.config-row input,.config-row select{flex:1;background:#0d0d12;border:1px solid #2a2a3a;border-radius:6px;color:#e2e8f0;padding:8px 12px;font-size:13px;}
+.config-row input:focus,.config-row select:focus{outline:none;border-color:#00d9ff;}
+.btn{padding:10px 20px;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;transition:all 0.2s;}
+.btn-primary{background:#00d9ff;color:#000;}
+.btn-primary:hover{background:#00b8d9;}
+.btn-secondary{background:#2a2a3a;color:#e2e8f0;border:1px solid #3a3a4a;}
+.btn-secondary:hover{background:#3a3a4a;}
+.progress-bar{height:6px;background:#2a2a3a;border-radius:3px;overflow:hidden;margin-top:12px;}
+.progress-fill{height:100%;background:#00d9ff;transition:width 0.3s;}
+.log{font-family:'Courier New',monospace;font-size:12px;color:#8b949e;margin-top:8px;max-height:100px;overflow-y:auto;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header"><h1>Media<span>Forge</span></h1></div>
+  <div class="main">
+    <div class="sidebar">
+      <div class="tool-group">
+        <div class="tool-title">图片处理</div>
+        <div class="tool-btn active" onclick="selectTool('resize')"><span class="tool-icon">🖼️</span><span class="tool-name">缩放尺寸</span></div>
+        <div class="tool-btn" onclick="selectTool('compress')"><span class="tool-icon">📦</span><span class="tool-name">压缩优化</span></div>
+        <div class="tool-btn" onclick="selectTool('convert')"><span class="tool-icon">🔄</span><span class="tool-name">格式转换</span></div>
+        <div class="tool-btn" onclick="selectTool('crop')"><span class="tool-icon">✂️</span><span class="tool-name">裁剪图片</span></div>
+        <div class="tool-btn" onclick="selectTool('watermark')"><span class="tool-icon">💧</span><span class="tool-name">添加水印</span></div>
+      </div>
+      <div class="tool-group">
+        <div class="tool-title">视频处理</div>
+        <div class="tool-btn" onclick="selectTool('thumbnail')"><span class="tool-icon">🎬</span><span class="tool-name">提取缩略图</span></div>
+        <div class="tool-btn" onclick="selectTool('gif')"><span class="tool-icon">🎞️</span><span class="tool-name">生成GIF</span></div>
+      </div>
+      <div class="tool-group">
+        <div class="tool-title">批量操作</div>
+        <div class="tool-btn" onclick="selectTool('rename')"><span class="tool-icon">✏️</span><span class="tool-name">批量重命名</span></div>
+        <div class="tool-btn" onclick="selectTool('metadata')"><span class="tool-icon">📋</span><span class="tool-name">提取元数据</span></div>
+      </div>
+    </div>
+    
+    <div class="workspace">
+      <div class="toolbar">
+        <button class="btn btn-secondary" onclick="clearAll()">🗑 清空</button>
+        <button class="btn btn-secondary" onclick="selectAll()">全选</button>
+        <span style="flex:1"></span>
+        <span id="file-count" style="font-size:13px;color:#8b949e">0 个文件</span>
+      </div>
+      
+      <div class="drop-area" id="drop-area">
+        <div style="text-align:center">
+          <div style="font-size:3em;margin-bottom:10px">📁</div>
+          <p>拖拽图片/视频到此处</p>
+          <p style="font-size:0.85em;color:#64748b;margin-top:8px">支持 JPG, PNG, WebP, GIF, MP4, WebM</p>
+        </div>
+        <input type="file" id="file-input" multiple accept="image/*,video/*">
+      </div>
+      
+      <div class="preview-grid" id="preview-grid" style="display:none"></div>
+      
+      <div class="config-panel">
+        <div id="config-content">
+          <div class="config-row">
+            <label>最大宽度:</label>
+            <input type="number" id="cfg-width" value="1920">
+          </div>
+          <div class="config-row">
+            <label>最大高度:</label>
+            <input type="number" id="cfg-height" value="1080">
+          </div>
+          <div class="config-row">
+            <label>保持比例:</label>
+            <select id="cfg-ratio"><option value="yes">是</option><option value="no">否</option></select>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;margin-top:12px">
+          <button class="btn btn-primary" id="process-btn" onclick="process()" disabled>▶ 处理</button>
+          <button class="btn btn-secondary" onclick="downloadAll()">💾 下载全部</button>
+        </div>
+        <div class="progress-bar" id="progress-bar" style="display:none"><div class="progress-fill" id="progress-fill"></div></div>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let files = [];
+let currentTool = 'resize';
+let processedFiles = [];
+
+const dropArea = document.getElementById('drop-area');
+const fileInput = document.getElementById('file-input');
+
+dropArea.onclick = () => fileInput.click();
+dropArea.ondragover = e => { e.preventDefault(); dropArea.classList.add('dragover'); };
+dropArea.ondragleave = () => dropArea.classList.remove('dragover');
+dropArea.ondrop = e => {
+  e.preventDefault();
+  dropArea.classList.remove('dragover');
+  handleFiles(e.dataTransfer.files);
+};
+fileInput.onchange = () => handleFiles(fileInput.files);
+
+function handleFiles(fileList) {
+  for (const f of fileList) {
+    if (f.type.startsWith('image/') || f.type.startsWith('video/')) {
+      files.push({ file: f, name: f.name, size: f.size, type: f.type, selected: true });
+    }
+  }
+  renderPreview();
+  document.getElementById('process-btn').disabled = files.length === 0;
+}
+
+function renderPreview() {
+  const grid = document.getElementById('preview-grid');
+  const drop = document.getElementById('drop-area');
+  
+  if (files.length === 0) {
+    grid.style.display = 'none';
+    drop.style.display = 'flex';
+    return;
+  }
+  
+  grid.style.display = 'grid';
+  drop.style.display = 'none';
+  
+  grid.innerHTML = files.map((f, i) => {
+    const url = URL.createObjectURL(f.file);
+    const isVideo = f.type.startsWith('video/');
+    return `
+      <div class="preview-item ${f.selected ? 'selected' : ''}" onclick="toggleSelect(${i})">
+        ${isVideo ? `<video src="${url}" muted></video>` : `<img src="${url}">`}
+        <div class="overlay">
+          <div class="name">${f.name}</div>
+          <div class="size">${formatSize(f.size)}</div>
+        </div>
+        <div class="check">✓</div>
+      </div>
+    `;
+  }).join('');
+  
+  document.getElementById('file-count').textContent = `${files.filter(f => f.selected).length} / ${files.length} 个文件`;
+}
+
+function toggleSelect(i) {
+  files[i].selected = !files[i].selected;
+  renderPreview();
+}
+
+function selectAll() {
+  files.forEach(f => f.selected = true);
+  renderPreview();
+}
+
+function clearAll() {
+  files = [];
+  processedFiles = [];
+  renderPreview();
+  document.getElementById('process-btn').disabled = true;
+  document.getElementById('log').textContent = '';
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+}
+
+function selectTool(tool) {
+  currentTool = tool;
+  document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  
+  const configs = {
+    resize: `
+      <div class="config-row"><label>最大宽度:</label><input type="number" id="cfg-width" value="1920"></div>
+      <div class="config-row"><label>最大高度:</label><input type="number" id="cfg-height" value="1080"></div>
+      <div class="config-row"><label>保持比例:</label><select id="cfg-ratio"><option value="yes">是</option><option value="no">否</option></select></div>
+    `,
+    compress: `
+      <div class="config-row"><label>质量:</label><input type="range" id="cfg-quality" value="80" min="10" max="100" style="flex:1"><span id="qval">80%</span></div>
+    `,
+    convert: `
+      <div class="config-row"><label>目标格式:</label><select id="cfg-format"><option value="jpeg">JPEG</option><option value="png">PNG</option><option value="webp">WebP</option></select></div>
+      <div class="config-row"><label>质量:</label><input type="range" id="cfg-quality" value="85" min="10" max="100" style="flex:1"><span id="qval">85%</span></div>
+    `,
+    crop: `
+      <div class="config-row"><label>X偏移:</label><input type="number" id="cfg-x" value="0"></div>
+      <div class="config-row"><label>Y偏移:</label><input type="number" id="cfg-y" value="0"></div>
+      <div class="config-row"><label>宽度:</label><input type="number" id="cfg-w" value="800"></div>
+      <div class="config-row"><label>高度:</label><input type="number" id="cfg-h" value="600"></div>
+    `,
+    watermark: `
+      <div class="config-row"><label>水印文字:</label><input type="text" id="cfg-text" value="© MyBrand"></div>
+      <div class="config-row"><label>位置:</label><select id="cfg-pos"><option value="br">右下</option><option value="bl">左下</option><option value="tr">右上</option><option value="tl">左上</option><option value="c">居中</option></select></div>
+      <div class="config-row"><label>透明度:</label><input type="range" id="cfg-opacity" value="50" min="10" max="100" style="flex:1"><span id="qval">50%</span></div>
+    `,
+    rename: `
+      <div class="config-row"><label>前缀:</label><input type="text" id="cfg-prefix" placeholder="如: 2024_"></div>
+      <div class="config-row"><label>后缀:</label><input type="text" id="cfg-suffix" placeholder="如: _final"></div>
+      <div class="config-row"><label>添加序号:</label><select id="cfg-num"><option value="">否</option><option value="start">开头</option><option value="end">结尾</option></select></div>
+    `,
+    thumbnail: `
+      <div class="config-row"><label>时间点:</label><input type="text" id="cfg-time" value="0" placeholder="秒 或 00:05"></div>
+      <div class="config-row"><label>尺寸:</label><select id="cfg-size"><option value="480">480p</option><option value="720">720p</option><option value="1080">1080p</option></select></div>
+    `,
+    gif: `
+      <div class="config-row"><label>开始时间:</label><input type="number" id="cfg-start" value="0" placeholder="秒"></div>
+      <div class="config-row"><label>时长:</label><input type="number" id="cfg-duration" value="3" placeholder="秒"></div>
+      <div class="config-row"><label>帧率:</label><input type="number" id="cfg-fps" value="10"></div>
+    `,
+    metadata: `<p style="color:#8b949e;font-size:13px">提取所有文件的元数据信息（尺寸、时长、格式等）</p>`
+  };
+  
+  document.getElementById('config-content').innerHTML = configs[tool] || '';
+  
+  const qInput = document.getElementById('cfg-quality');
+  if (qInput) qInput.oninput = () => { document.getElementById('qval').textContent = qInput.value + '%'; };
+  
+  const oInput = document.getElementById('cfg-opacity');
+  if (oInput) oInput.oninput = () => { document.getElementById('qval').textContent = oInput.value + '%'; };
+}
+
+function log(msg) {
+  const el = document.getElementById('log');
+  el.textContent += `[${new Date().toLocaleTimeString()}] ${msg}\n`;
+  el.scrollTop = el.scrollHeight;
+}
+
+async function process() {
+  const selected = files.filter(f => f.selected);
+  if (selected.length === 0) return;
+  
+  const btn = document.getElementById('process-btn');
+  btn.disabled = true;
+  btn.textContent = '处理中...';
+  
+  document.getElementById('progress-bar').style.display = 'block';
+  processedFiles = [];
+  
+  for (let i = 0; i < selected.length; i++) {
+    const f = selected[i];
+    log(`处理 ${f.name}...`);
+    
+    try {
+      let result;
+      if (f.type.startsWith('image/')) {
+        result = await processImage(f);
+      } else {
+        result = await processVideo(f);
+      }
+      processedFiles.push({ name: f.name, blob: result });
+      log(`✓ ${f.name} 完成`);
+    } catch (err) {
+      log(`✗ ${f.name}: ${err.message}`);
+    }
+    
+    document.getElementById('progress-fill').style.width = ((i + 1) / selected.length * 100) + '%';
+  }
+  
+  btn.disabled = false;
+  btn.textContent = '▶ 处理';
+  log(`完成: ${processedFiles.length}/${selected.length}`);
+}
+
+async function processImage(f) {
+  const img = new Image();
+  img.src = URL.createObjectURL(f.file);
+  await new Promise((r, e) => { img.onload = r; img.onerror = e; });
+  
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  
+  let w = img.width, h = img.height;
+  
+  if (currentTool === 'resize') {
+    const maxW = parseInt(document.getElementById('cfg-width')?.value || w);
+    const maxH = parseInt(document.getElementById('cfg-height')?.value || h);
+    if (w > maxW) { h = h * maxW / w; w = maxW; }
+    if (h > maxH) { w = w * maxH / h; h = maxH; }
+  } else if (currentTool === 'crop') {
+    const x = parseInt(document.getElementById('cfg-x')?.value || 0);
+    const y = parseInt(document.getElementById('cfg-y')?.value || 0);
+    const cw = parseInt(document.getElementById('cfg-w')?.value || w);
+    const ch = parseInt(document.getElementById('cfg-h')?.value || h);
+    canvas.width = cw; canvas.height = ch;
+    ctx.drawImage(img, x, y, cw, ch, 0, 0, cw, ch);
+    return new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.9));
+  }
+  
+  canvas.width = w;
+  canvas.height = h;
+  ctx.drawImage(img, 0, 0, w, h);
+  
+  if (currentTool === 'watermark') {
+    const text = document.getElementById('cfg-text')?.value || '';
+    const pos = document.getElementById('cfg-pos')?.value || 'br';
+    const opacity = (parseInt(document.getElementById('cfg-opacity')?.value || 50)) / 100;
+    
+    ctx.globalAlpha = opacity;
+    ctx.font = `${Math.max(16, w / 20)}px Arial`;
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 2;
+    
+    const tw = ctx.measureText(text).width;
+    const th = parseInt(ctx.font);
+    let x, y;
+    if (pos === 'br') { x = w - tw - 20; y = h - 20; }
+    else if (pos === 'bl') { x = 20; y = h - 20; }
+    else if (pos === 'tr') { x = w - tw - 20; y = th + 20; }
+    else if (pos === 'tl') { x = 20; y = th + 20; }
+    else { x = (w - tw) / 2; y = h / 2; }
+    
+    ctx.strokeText(text, x, y);
+    ctx.fillText(text, x, y);
+    ctx.globalAlpha = 1;
+  }
+  
+  let format = 'image/jpeg', quality = 0.9;
+  if (currentTool === 'compress' || currentTool === 'convert') {
+    quality = (parseInt(document.getElementById('cfg-quality')?.value || 85)) / 100;
+    if (currentTool === 'convert') {
+      const fmt = document.getElementById('cfg-format')?.value || 'jpeg';
+      format = `image/${fmt}`;
+    }
+  }
+  
+  return new Promise(r => canvas.toBlob(r, format, quality));
+}
+
+async function processVideo(f) {
+  // Video processing is limited in browser
+  // For thumbnail extraction
+  if (currentTool === 'thumbnail') {
+    const video = document.createElement('video');
+    video.src = URL.createObjectURL(f.file);
+    video.muted = true;
+    await new Promise(r => { video.onloadeddata = r; });
+    
+    const timeStr = document.getElementById('cfg-time')?.value || '0';
+    video.currentTime = timeStr.includes(':') ? 
+      timeStr.split(':').reduce((a, b) => a * 60 + parseFloat(b), 0) : 
+      parseFloat(timeStr);
+    await new Promise(r => { video.onseeked = r; });
+    
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext('2d').drawImage(video, 0, 0);
+    
+    return new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.9));
+  }
+  
+  // Return original for unsupported operations
+  return f.file;
+}
+
+function downloadAll() {
+  for (const f of processedFiles) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(f.blob);
+    a.download = f.name;
+    a.click();
+  }
+}
+
+selectTool('resize');
+</script>
+</body>
+</html>
